@@ -28,6 +28,13 @@ code --install-extension vscode-extension/markdown-wysiwyg-0.1.0.vsix
 cursor --install-extension vscode-extension/markdown-wysiwyg-0.1.0.vsix
 ```
 
+**Cursor AppImage (Linux):** the AppImage doesn't add a `cursor` command, so you get `cursor: command not found`. Install
+from the editor as described above, or use the command inside the running AppImage. Keep Cursor open and run:
+
+```sh
+"$(ls -d /tmp/.mount_[Cc]ursor*/usr/share/cursor/bin/cursor | head -1)" --install-extension vscode-extension/markdown-wysiwyg-0.1.0.vsix
+```
+
 If the **WYSIWYG** button doesn't show up on Markdown files, run **Developer: Reload Window** from the command palette.
 
 ## Usage
