@@ -1,0 +1,25 @@
+#!/bin/sh
+# Rebuild the .vsix from the staged extension files and add it to the commit.
+# Skipped when nothing in vscode-extension/ (other than a .vsix) is staged.
+set -e
+
+if git diff --cached --quiet -- vscode-extension ':(exclude)vscode-extension/*.vsix'; then
+  exit 0
+fi
+
+root=$(git rev-parse --show-toplevel)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+# Build what is being committed, not unstaged edits in the working tree.
+git checkout-index --all --prefix="$tmp/"
+cd "$tmp/vscode-extension"
+version=$(node -p "require('./package.json').version")
+vsix="markdown-wysiwyg-$version.vsix"
+
+echo "pre-commit: building $vsix"
+npx --yes @vscode/vsce@4.1.1 package --allow-missing-repository --out "$tmp/$vsix"
+
+cp "$tmp/$vsix" "$root/vscode-extension/$vsix"
+cd "$root"
+git add -- "vscode-extension/$vsix"

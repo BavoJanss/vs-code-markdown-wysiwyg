@@ -35,6 +35,17 @@ If the edit icon doesn't show up on Markdown files, run **Developer: Reload Wind
 Open a `.md` file and click the edit icon in the editor title bar. See the
 [extension README](vscode-extension/README.md) for more, including how to make it the default editor.
 
+## Development
+
+Enable the pre-commit hook once per clone (needs Node.js 22 or newer):
+
+```sh
+git config core.hooksPath .githooks
+```
+
+When a commit changes files in `vscode-extension/`, the hook rebuilds the `.vsix` and adds it to the commit. If the
+build fails, the commit is stopped.
+
 ## License
 
 [MIT](LICENSE). The bundled [Toast UI Editor](https://github.com/nhn/tui.editor) (© NHN Cloud) is also MIT licensed. It includes
