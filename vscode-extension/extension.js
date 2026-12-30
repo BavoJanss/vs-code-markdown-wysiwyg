@@ -127,6 +127,13 @@ function targetUri(/** @type {vscode.Uri | undefined} */ arg) {
   return vscode.window.activeTextEditor?.document.uri;
 }
 
+/** @param {vscode.Uri | undefined} arg */
+function openWysiwyg(arg) {
+  const uri = targetUri(arg);
+  if (uri) return vscode.commands.executeCommand('vscode.openWith', uri, VIEW_TYPE);
+  vscode.window.showWarningMessage('Open a Markdown file first.');
+}
+
 /** @param {vscode.ExtensionContext} context */
 function activate(context) {
   context.subscriptions.push(
@@ -134,11 +141,9 @@ function activate(context) {
       webviewOptions: { retainContextWhenHidden: true },
       supportsMultipleEditorsPerDocument: false,
     }),
-    vscode.commands.registerCommand('markdownWysiwyg.open', (arg) => {
-      const uri = targetUri(arg);
-      if (uri) return vscode.commands.executeCommand('vscode.openWith', uri, VIEW_TYPE);
-      vscode.window.showWarningMessage('Open a Markdown file first.');
-    }),
+    vscode.commands.registerCommand('markdownWysiwyg.open', openWysiwyg),
+    // Same action with a short title and no icon, so the editor title bar shows the text "WYSIWYG".
+    vscode.commands.registerCommand('markdownWysiwyg.openFromTitle', openWysiwyg),
     vscode.commands.registerCommand('markdownWysiwyg.openSource', (arg) => {
       const uri = targetUri(arg);
       if (uri) return vscode.commands.executeCommand('vscode.openWith', uri, 'default');

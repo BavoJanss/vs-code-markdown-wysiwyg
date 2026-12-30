@@ -28,11 +28,11 @@ code --install-extension vscode-extension/markdown-wysiwyg-0.1.0.vsix
 cursor --install-extension vscode-extension/markdown-wysiwyg-0.1.0.vsix
 ```
 
-If the edit icon doesn't show up on Markdown files, run **Developer: Reload Window** from the command palette.
+If the **WYSIWYG** button doesn't show up on Markdown files, run **Developer: Reload Window** from the command palette.
 
 ## Usage
 
-Open a `.md` file and click the edit icon in the editor title bar. See the
+Open a `.md` file and click **WYSIWYG** in the editor title bar. See the
 [extension README](vscode-extension/README.md) for more, including how to make it the default editor.
 
 ## Development

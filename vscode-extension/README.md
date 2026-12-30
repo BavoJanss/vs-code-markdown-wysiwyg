@@ -2,7 +2,7 @@
 
 Edit `.md` / `.markdown` files in a WYSIWYG editor (Toast UI Editor) inside VS Code.
 
-- Click the **edit** icon in the editor title bar of a Markdown file, right-click a `.md` file in the
+- Click **WYSIWYG** in the editor title bar of a Markdown file, right-click a `.md` file in the
   Explorer → **Open in WYSIWYG Editor**, or use **Reopen Editor With… → Markdown WYSIWYG**.
 - Switch back to raw Markdown with the **code** icon in the title bar.
 - Save, dirty state, undo/redo and git all work through VS Code's normal document handling.

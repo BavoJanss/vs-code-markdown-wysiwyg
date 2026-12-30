@@ -26,8 +26,11 @@
       {
         "command": "markdownWysiwyg.open",
         "title": "Open in WYSIWYG Editor",
-        "category": "Markdown",
-        "icon": "$(edit)"
+        "category": "Markdown"
+      },
+      {
+        "command": "markdownWysiwyg.openFromTitle",
+        "title": "WYSIWYG"
       },
       {
         "command": "markdownWysiwyg.openSource",
@@ -39,7 +42,7 @@
     "menus": {
       "editor/title": [
         {
-          "command": "markdownWysiwyg.open",
+          "command": "markdownWysiwyg.openFromTitle",
           "when": "resourceLangId == markdown && activeCustomEditorId != 'markdownWysiwyg.editor'",
           "group": "navigation"
         },
@@ -57,6 +60,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "markdownWysiwyg.openFromTitle",
+          "when": "false"
+        },
         {
           "command": "markdownWysiwyg.openSource",
           "when": "activeCustomEditorId == 'markdownWysiwyg.editor'"
