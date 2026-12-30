@@ -1,0 +1,67 @@
+{
+  "name": "markdown-wysiwyg",
+  "displayName": "Markdown WYSIWYG Editor",
+  "description": "Edit Markdown files in a WYSIWYG editor inside VS Code.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": ["Other"],
+  "main": "./extension.js",
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "markdownWysiwyg.editor",
+        "displayName": "Markdown WYSIWYG",
+        "selector": [
+          { "filenamePattern": "*.md" },
+          { "filenamePattern": "*.markdown" }
+        ],
+        "priority": "option"
+      }
+    ],
+    "commands": [
+      {
+        "command": "markdownWysiwyg.open",
+        "title": "Open in WYSIWYG Editor",
+        "category": "Markdown",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "markdownWysiwyg.openSource",
+        "title": "Open Markdown Source",
+        "category": "Markdown",
+        "icon": "$(code)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "markdownWysiwyg.open",
+          "when": "resourceLangId == markdown && activeCustomEditorId != 'markdownWysiwyg.editor'",
+          "group": "navigation"
+        },
+        {
+          "command": "markdownWysiwyg.openSource",
+          "when": "activeCustomEditorId == 'markdownWysiwyg.editor'",
+          "group": "navigation"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "markdownWysiwyg.open",
+          "when": "resourceLangId == markdown",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "markdownWysiwyg.openSource",
+          "when": "activeCustomEditorId == 'markdownWysiwyg.editor'"
+        }
+      ]
+    }
+  }
+}

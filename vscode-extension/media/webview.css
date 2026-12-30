@@ -1,0 +1,44 @@
+html, body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: var(--vscode-editor-background);
+}
+body { display: flex; flex-direction: column; }
+#editor { flex: 1; min-height: 0; }
+
+#front-matter {
+  flex: none;
+  max-height: 40%;
+  overflow: auto;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--vscode-panel-border, transparent);
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+}
+#front-matter summary { cursor: pointer; user-select: none; }
+#front-matter pre {
+  margin: 6px 0;
+  font-family: var(--vscode-editor-font-family), monospace;
+  white-space: pre-wrap;
+}
+
+.toastui-editor-defaultUI { border: 0; border-radius: 0; }
+
+/* Blend the editing surface with the VS Code theme. */
+.toastui-editor-defaultUI .toastui-editor-ww-container,
+.toastui-editor-defaultUI .toastui-editor-main,
+.toastui-editor-defaultUI .toastui-editor-defaultUI-toolbar {
+  background: var(--vscode-editor-background);
+}
+.toastui-editor-defaultUI .toastui-editor-defaultUI-toolbar {
+  border-bottom: 1px solid var(--vscode-panel-border, transparent);
+}
+.toastui-editor-contents {
+  font-family: var(--vscode-font-family), sans-serif;
+  font-size: calc(var(--vscode-editor-font-size, 14px) + 1px);
+}
+.toastui-editor-contents code,
+.toastui-editor-contents pre {
+  font-family: var(--vscode-editor-font-family), monospace;
+}

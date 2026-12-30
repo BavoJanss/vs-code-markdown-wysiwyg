@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Markdown Editor</title>
+<link rel="stylesheet" href="vendor/toastui-editor.min.css">
+<link rel="stylesheet" href="vendor/toastui-editor-dark.min.css">
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --text: #1f2328; --muted: #6b7280;
+    --border: #d9dce1; --accent: #2563eb; --accent-text: #fff; --warn: #b45309;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121417; --panel: #1b1e23; --text: #e6e8eb; --muted: #9aa0a8;
+      --border: #30353c; --accent: #3b82f6; --accent-text: #fff; --warn: #f59e0b;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; flex-direction: column; background: var(--bg); color: var(--text);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  button, select {
+    font: inherit; color: var(--text); background: var(--panel);
+    border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer;
+  }
+  button:hover:not(:disabled), select:hover { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  #filename { font-weight: 600; margin-left: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+  #dirty { color: var(--warn); font-weight: 700; }
+  #status { margin-left: auto; color: var(--muted); font-size: 12px; }
+  main { flex: 1; min-height: 0; position: relative; }
+  #editor { height: 100%; }
+  #drop {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: color-mix(in srgb, var(--accent) 15%, transparent); border: 3px dashed var(--accent);
+    font-size: 20px; font-weight: 600; z-index: 100; pointer-events: none;
+  }
+  body.dragging #drop { display: flex; }
+  #unsupported {
+    display: none; padding: 8px 12px; background: #fef3c7; color: #78350f; font-size: 13px;
+  }
+  .toastui-editor-defaultUI { border: 0; border-radius: 0; }
+  #front-matter {
+    flex: none; max-height: 40vh; overflow: auto; padding: 4px 12px;
+    background: var(--panel); border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12px;
+  }
+  #front-matter summary { cursor: pointer; user-select: none; }
+  #front-matter pre { margin: 6px 0; font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <button id="btnNew" title="New (Ctrl+Alt+N)">New</button>
+  <button id="btnOpen" title="Open (Ctrl+O)">Open…</button>
+  <select id="recent" title="Recent files"><option value="">Recent…</option></select>
+  <button id="btnSave" class="primary" title="Save (Ctrl+S)" disabled>Save</button>
+  <button id="btnSaveAs" title="Save As (Ctrl+Shift+S)">Save As…</button>
+  <span id="filename">Untitled.md</span><span id="dirty" hidden>●</span>
+  <span id="status"></span>
+</header>
+<div id="unsupported">
+  This browser doesn't support the File System Access API, so files can't be saved back to their
+  original location — "Save" will download a copy instead. Use Chrome, Edge, Brave or Opera for in-place saving.
+</div>
+<details id="front-matter" hidden>
+  <summary>Front matter (kept as-is; not editable here)</summary>
+  <pre></pre>
+</details>
+<main>
+  <div id="editor"></div>
+  <div id="drop">Drop a Markdown file to open it</div>
+</main>
+
+<script src="vendor/toastui-editor-all.min.js"></script>
+<script>
+(() => {
+  const FS_SUPPORTED = 'showOpenFilePicker' in window;
+  const MD_TYPES = [{ description: 'Markdown', accept: { 'text/markdown': ['.md', '.markdown', '.mdown', '.mkd', '.txt'] } }];
+  const $ = (id) => document.getElementById(id);
+
+  let fileHandle = null;   // FileSystemFileHandle of the open file (null = untitled / no FS access)
+  let fileName = 'Untitled.md';
+  let savedMarkdown = '';  // content as last loaded/saved, used for dirty tracking
+  let suppressChange = false;
+
+  if (!FS_SUPPORTED) $('unsupported').style.display = 'block';
+
+  const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const editor = new toastui.Editor({
+    el: $('editor'),
+    height: '100%',
+    initialEditType: 'wysiwyg',
+    previewStyle: 'vertical',
+    usageStatistics: false,
+    theme: dark ? 'dark' : 'light',
+    initialValue: '',
+    placeholder: 'Open a Markdown file (Ctrl+O), drop one here, or start typing…',
+  });
+
+  // ---------- front matter ----------
+  // YAML front matter (--- ... ---) isn't Markdown: the editor would render it as text and
+  // rewrite it. Keep it out of the editor, show it read-only above, and re-attach it verbatim.
+  const FRONT_MATTER = /^(\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$))(?:[ \t]*\r?\n)*/;
+  let frontMatter = '';
+
+  function splitFrontMatter(text) {
+    const m = FRONT_MATTER.exec(text);
+    frontMatter = m ? m[0] : '';
+    $('front-matter').hidden = !m;
+    $('front-matter').querySelector('pre').textContent = m ? m[1].replace(/^\uFEFF/, '').trimEnd() : '';
+    return m ? text.slice(m[0].length) : text;
+  }
+  const fullText = () => frontMatter + editor.getMarkdown();
+
+  // ---------- state / UI ----------
+  const isDirty = () => fullText() !== savedMarkdown;
+
+  function refreshUI() {
+    const dirty = isDirty();
+    $('filename').textContent = fileName;
+    $('dirty').hidden = !dirty;
+    $('btnSave').disabled = !dirty && !!fileHandle;
+    document.title = (dirty ? '● ' : '') + fileName + ' — Markdown Editor';
+  }
+
+  function status(msg) {
+    $('status').textContent = msg;
+    clearTimeout(status.t);
+    if (msg) status.t = setTimeout(() => ($('status').textContent = ''), 4000);
+  }
+
+  function loadContent(text, name, handle) {
+    suppressChange = true;
+    editor.setMarkdown(splitFrontMatter(text), false);
+    suppressChange = false;
+    // Store what the editor normalises the text to, so a freshly opened file isn't "dirty".
+    savedMarkdown = fullText();
+    fileName = name;
+    fileHandle = handle;
+    editor.moveCursorToStart?.();
+    refreshUI();
+  }
+
+  editor.on('change', () => { if (!suppressChange) refreshUI(); });
+
+  function confirmDiscard() {
+    return !isDirty() || confirm(`"${fileName}" has unsaved changes. Discard them?`);
+  }
+
+  // ---------- permissions ----------
+  async function ensurePermission(handle, mode) {
+    const opts = { mode };
+    if ((await handle.queryPermission?.(opts)) === 'granted') return true;
+    return (await handle.requestPermission?.(opts)) === 'granted';
+  }
+
+  // ---------- open ----------
+  async function openHandle(handle) {
+    if (!confirmDiscard()) return;
+    if (!(await ensurePermission(handle, 'read'))) { status('Permission denied'); return; }
+    const file = await handle.getFile();
+    loadContent(await file.text(), file.name, handle);
+    await addRecent(handle);
+    status(`Opened ${file.name}`);
+  }
+
+  async function openFile() {
+    if (FS_SUPPORTED) {
+      try {
+        const [handle] = await window.showOpenFilePicker({ types: MD_TYPES, excludeAcceptAllOption: false });
+        await openHandle(handle);
+      } catch (e) { if (e.name !== 'AbortError') fail(e); }
+    } else {
+      if (!confirmDiscard()) return;
+      const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.md,.markdown,.mdown,.mkd,.txt,text/markdown' });
+      input.onchange = async () => {
+        const file = input.files[0];
+        if (file) loadContent(await file.text(), file.name, null);
+      };
+      input.click();
+    }
+  }
+
+  // ---------- save ----------
+  async function writeTo(handle) {
+    if (!(await ensurePermission(handle, 'readwrite'))) throw new Error('Write permission denied');
+    const markdown = fullText();
+    const writable = await handle.createWritable();
+    await writable.write(markdown);
+    await writable.close();
+    savedMarkdown = markdown;
+    refreshUI();
+  }
+
+  async function save() {
+    if (!FS_SUPPORTED) return download();
+    if (!fileHandle) return saveAs();
+    try {
+      await writeTo(fileHandle);
+      status(`Saved ${fileName}`);
+    } catch (e) { fail(e); }
+  }
+
+  async function saveAs() {
+    if (!FS_SUPPORTED) return download();
+    try {
+      const handle = await window.showSaveFilePicker({ suggestedName: fileName, types: MD_TYPES });
+      await writeTo(handle);
+      fileHandle = handle;
+      fileName = handle.name;
+      await addRecent(handle);
+      refreshUI();
+      status(`Saved ${fileName}`);
+    } catch (e) { if (e.name !== 'AbortError') fail(e); }
+  }
+
+  function download() {
+    const markdown = fullText();
+    const a = Object.assign(document.createElement('a'), {
+      href: URL.createObjectURL(new Blob([markdown], { type: 'text/markdown' })),
+      download: fileName,
+    });
+    a.click();
+    URL.revokeObjectURL(a.href);
+    savedMarkdown = markdown;
+    refreshUI();
+    status('Downloaded a copy (in-place saving not supported in this browser)');
+  }
+
+  function newFile() {
+    if (!confirmDiscard()) return;
+    loadContent('', 'Untitled.md', null);
+  }
+
+  function fail(e) {
+    console.error(e);
+    alert('Error: ' + (e.message || e));
+  }
+
+  // ---------- recent files (handles persisted in IndexedDB, stays on this machine) ----------
+  const DB_NAME = 'md-editor', STORE = 'recent', MAX_RECENT = 10;
+
+  function db() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function getRecent() {
+    try {
+      const d = await db();
+      return await new Promise((res) => {
+        const r = d.transaction(STORE).objectStore(STORE).get('list');
+        r.onsuccess = () => res(r.result || []);
+        r.onerror = () => res([]);
+      });
+    } catch { return []; }
+  }
+  async function setRecent(list) {
+    try {
+      const d = await db();
+      d.transaction(STORE, 'readwrite').objectStore(STORE).put(list, 'list');
+    } catch { /* storage unavailable: recent list is a convenience only */ }
+  }
+  async function addRecent(handle) {
+    if (!FS_SUPPORTED) return;
+    const list = await getRecent();
+    const kept = [];
+    for (const h of list) if (!(await h.isSameEntry(handle))) kept.push(h);
+    await setRecent([handle, ...kept].slice(0, MAX_RECENT));
+    renderRecent();
+  }
+  async function renderRecent() {
+    const sel = $('recent');
+    const list = await getRecent();
+    sel.hidden = !FS_SUPPORTED || list.length === 0;
+    sel.innerHTML = '<option value="">Recent…</option>' +
+      list.map((h, i) => `<option value="${i}">${h.name.replace(/</g, '&lt;')}</option>`).join('');
+  }
+  $('recent').onchange = async (e) => {
+    const i = e.target.value;
+    e.target.value = '';
+    if (i === '') return;
+    const handle = (await getRecent())[+i];
+    try { await openHandle(handle); }
+    catch (err) {
+      if (err.name === 'NotFoundError') {
+        alert(`"${handle.name}" no longer exists.`);
+        const list = await getRecent();
+        list.splice(+i, 1);
+        await setRecent(list);
+        renderRecent();
+      } else fail(err);
+    }
+  };
+
+  // ---------- drag & drop ----------
+  let dragDepth = 0;
+  window.addEventListener('dragenter', (e) => { if (e.dataTransfer.types.includes('Files')) { dragDepth++; document.body.classList.add('dragging'); } });
+  window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
+  window.addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+  window.addEventListener('drop', async (e) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepth = 0;
+    document.body.classList.remove('dragging');
+    const item = [...e.dataTransfer.items].find((i) => i.kind === 'file');
+    if (!item) return;
+    try {
+      // getAsFileSystemHandle gives a real handle, so dropped files can be saved in place too.
+      const handle = item.getAsFileSystemHandle ? await item.getAsFileSystemHandle() : null;
+      if (handle && handle.kind === 'file') return openHandle(handle);
+      const file = item.getAsFile();
+      if (file && confirmDiscard()) loadContent(await file.text(), file.name, null);
+    } catch (err) { fail(err); }
+  }, true);
+
+  // ---------- buttons & shortcuts ----------
+  $('btnNew').onclick = newFile;
+  $('btnOpen').onclick = openFile;
+  $('btnSave').onclick = save;
+  $('btnSaveAs').onclick = saveAs;
+
+  window.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const k = e.key.toLowerCase();
+    if (k === 's') { e.preventDefault(); e.shiftKey ? saveAs() : save(); }
+    else if (k === 'o') { e.preventDefault(); openFile(); }
+    else if (k === 'n' && e.altKey) { e.preventDefault(); newFile(); }
+  }, true);
+
+  window.addEventListener('beforeunload', (e) => {
+    if (isDirty()) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  renderRecent();
+  refreshUI();
+})();
+</script>
+</body>
+</html>
